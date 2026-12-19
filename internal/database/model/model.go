@@ -1089,6 +1089,7 @@ type ClientRecord struct {
 	TotalGB           int64             `json:"totalGB" gorm:"column:total_gb"`
 	ExpiryTime        int64             `json:"expiryTime" gorm:"column:expiry_time"`
 	Enable            bool              `json:"enable" gorm:"default:true"`
+	AgentId           int               `json:"agentId" gorm:"column:agent_id;default:0;index:idx_clients_agent_id"` // 0 = owned by the main admin
 	TgID              int64             `json:"tgId" gorm:"column:tg_id;index:idx_clients_tg_id"`
 	Group             string            `json:"group" gorm:"column:group_name;default:'';index:idx_client_record_group"`
 	Comment           string            `json:"comment"`
