@@ -1,5 +1,5 @@
 module github.com/mhsanaei/3x-ui/v3
-// reseller panel 2
+
 go 1.27.5
 
 require (
