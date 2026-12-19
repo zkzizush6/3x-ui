@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پنل نمایندگی</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--text:#1c2433;--muted:#6b7588;--line:#e3e8f0;--pri:#1668dc;--pri-d:#0f4fb0;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--chip:#eef2f8}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1420;--card:#171f2f;--text:#e7ecf5;--muted:#93a0b8;--line:#263147;--pri:#4c8dff;--pri-d:#6aa0ff;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--chip:#212c42}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,"Vazirmatn","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+header.top h1{font-size:18px;margin:0}
+.btn{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:8px;cursor:pointer;transition:.15s}
+.btn:hover{border-color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:var(--pri-d)}
+.btn.bad{color:var(--bad)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:16px}
+.stat .l{color:var(--muted);font-size:12px;margin-bottom:6px}
+.stat .v{font-size:20px;font-weight:700}
+.stat .s{color:var(--muted);font-size:11px;margin-top:4px}
+.bar{height:6px;border-radius:4px;background:var(--chip);overflow:hidden;margin-top:6px}
+.bar>i{display:block;height:100%;background:var(--pri)}
+.bar.over>i{background:var(--bad)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.toolbar input[type=search],.toolbar select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.toolbar .grow{flex:1;min-width:160px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.act{display:flex;gap:4px;flex-wrap:wrap}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:var(--chip)}
+.badge.active{color:var(--ok)}.badge.disabled{color:var(--muted)}.badge.expired,.badge.limited{color:var(--bad)}.badge.on_hold{color:var(--warn)}
+.empty{text-align:center;color:var(--muted);padding:30px}
+.login{max-width:360px;margin:12vh auto}
+.login h1{font-size:20px;margin:0 0 14px;text-align:center}
+label.f{display:block;margin-bottom:12px}
+label.f span{display:block;margin-bottom:4px;color:var(--muted);font-size:12px}
+input[type=text],input[type=password],input[type=number],input[type=date],select.i,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:14px;z-index:20}
+.modal .box{background:var(--card);border-radius:14px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px;border:1px solid var(--line)}
+.modal h2{margin:0 0 14px;font-size:16px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;justify-content:flex-start;margin-top:14px}
+.chk{display:flex;align-items:center;gap:6px;margin:4px 0}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left;word-break:break-all;font-size:12px}
+.linkrow{background:var(--chip);border-radius:8px;padding:8px;margin:6px 0;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.linkrow .mono{flex:1;max-height:64px;overflow:auto}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;z-index:50;max-width:90vw}
+#toast.bad{background:#b91c1c}
+.note{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body data-base="__BASE__">
+
+<div id="loginView" class="login hidden">
+  <div class="card">
+    <h1>ورود به پنل نمایندگی</h1>
+    <label class="f"><span>نام کاربری</span><input id="lUser" type="text" autocomplete="username" autocapitalize="none"></label>
+    <label class="f"><span>رمز عبور</span><input id="lPass" type="password" autocomplete="current-password"></label>
+    <button id="lBtn" class="btn pri" style="width:100%">ورود</button>
+  </div>
+</div>
+
+<div id="appView" class="wrap hidden">
+  <header class="top">
+    <h1>پنل نمایندگی — <span id="meName"></span></h1>
+    <div><button id="refreshBtn" class="btn">بروزرسانی</button> <button id="logoutBtn" class="btn">خروج</button></div>
+  </header>
+  <div class="grid" id="stats"></div>
+  <div class="card">
+    <div class="toolbar">
+      <input id="q" class="grow" type="search" placeholder="جستجوی کاربر...">
+      <select id="statusFilter">
+        <option value="">همه وضعیت‌ها</option>
+        <option value="active">فعال</option>
+        <option value="disabled">غیرفعال</option>
+        <option value="expired">منقضی</option>
+        <option value="limited">اتمام حجم</option>
+        <option value="on_hold">شروع پس از اتصال</option>
+      </select>
+      <button id="bulkDel" class="btn bad hidden">حذف انتخاب‌شده‌ها</button>
+      <button id="newBtn" class="btn pri">+ کاربر جدید</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th><input type="checkbox" id="selAll"></th><th>نام کاربری</th><th>وضعیت</th><th style="min-width:170px">مصرف</th><th>انقضا</th><th>آخرین اتصال</th><th>عملیات</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div id="empty" class="empty hidden">کاربری یافت نشد.</div>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="hidden"></div>
+
+<script nonce="__NONCE__">
+(function(){
+'use strict';
+var BASE = document.body.getAttribute('data-base') || '/';
+var API = BASE + 'reseller/api';
+var GB = 1073741824;
+var me = null, users = [], selected = {};
+
+function $(id){return document.getElementById(id);}
+function h(tag, attrs){
+  var el = document.createElement(tag);
+  if (attrs) for (var k in attrs){
+    if (k === 'class') el.className = attrs[k];
+    else if (k === 'text') el.textContent = attrs[k];
+    else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), attrs[k]);
+    else el.setAttribute(k, attrs[k]);
+  }
+  for (var i = 2; i < arguments.length; i++){
+    var c = arguments[i];
+    if (c == null) continue;
+    el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return el;
+}
+function toast(msg, bad){
+  var t = $('toast'); t.textContent = msg; t.className = bad ? 'bad' : '';
+  clearTimeout(toast._t); toast._t = setTimeout(function(){ t.className = 'hidden'; }, 3500);
+}
+function fmtBytes(b){
+  if (!b) return '0';
+  var u = ['B','KB','MB','GB','TB'], i = 0, n = b;
+  while (n >= 1024 && i < u.length - 1){ n /= 1024; i++; }
+  return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(2)) + ' ' + u[i];
+}
+function fmtDate(ms){ return new Date(ms).toLocaleDateString('fa-IR'); }
+function fmtExpiry(ms){
+  if (!ms) return 'نامحدود';
+  if (ms < 0) return 'پس از اتصال: ' + Math.round(-ms / 86400000) + ' روز';
+  var d = Math.ceil((ms - Date.now()) / 86400000);
+  return fmtDate(ms) + (d > 0 ? ' (' + d + ' روز)' : ' (منقضی)');
+}
+function fmtLast(ms){
+  if (!ms) return '—';
+  var m = Math.floor((Date.now() - ms) / 60000);
+  if (m < 1) return 'هم‌اکنون';
+  if (m < 60) return m + ' دقیقه پیش';
+  if (m < 1440) return Math.floor(m / 60) + ' ساعت پیش';
+  return fmtDate(ms);
+}
+var STATUS = {active:'فعال', disabled:'غیرفعال', expired:'منقضی', limited:'اتمام حجم', on_hold:'در انتظار اتصال'};
+
+function api(method, path, body){
+  return fetch(API + path, {
+    method: method, credentials: 'same-origin',
+    headers: {'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function(res){
+    if (res.status === 401){ showLogin(); var ue = new Error('نشست شما به پایان رسیده؛ دوباره وارد شوید'); ue.unauth = true; throw ue; }
+    if (!res.ok) throw new Error('خطای سرور (' + res.status + ')');
+    return res.json();
+  }).then(function(j){
+    if (!j.success) throw new Error(j.msg || 'خطا');
+    return j.obj;
+  });
+}
+function guard(p){ return p.catch(function(e){ toast(e.message, true); throw e; }); }
+
+function showLogin(){ $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); }
+function showApp(){ $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); }
+
+function load(){
+  return Promise.all([api('GET','/me'), api('GET','/users')]).then(function(r){
+    me = r[0]; users = r[1] || []; selected = {};
+    showApp(); renderStats(); renderRows();
+  }).catch(function(e){ if (!e.unauth) toast(e.message, true); });
+}
+
+function statCard(label, value, sub, pct){
+  var c = h('div', {class:'card stat'}, h('div',{class:'l',text:label}), h('div',{class:'v',text:value}));
+  if (sub) c.appendChild(h('div',{class:'s',text:sub}));
+  if (pct != null){ var b = h('div',{class:'bar' + (pct >= 100 ? ' over' : '')}, h('i',{style:'width:' + Math.min(100, pct) + '%'})); c.appendChild(b); }
+  return c;
+}
+function renderStats(){
+  $('meName').textContent = me.username;
+  var s = me.stats, box = $('stats'); box.textContent = '';
+  var userSub = me.maxUsers > 0 ? 'از ' + me.maxUsers + ' کاربر مجاز' : 'بدون محدودیت تعداد';
+  box.appendChild(statCard('تعداد کاربران', String(s.users), userSub, me.maxUsers > 0 ? s.users * 100 / me.maxUsers : null));
+  box.appendChild(statCard('فعال', String(s.active), 'غیرفعال: ' + s.disabled + ' | منقضی: ' + s.expired + ' | اتمام حجم: ' + s.limited));
+  var lim = me.trafficLimit;
+  box.appendChild(statCard('حجم اختصاص‌یافته', fmtBytes(s.allocated), lim > 0 ? 'سقف شما: ' + fmtBytes(lim) + ' — باقی‌مانده: ' + fmtBytes(Math.max(0, lim - s.allocated)) : 'بدون سقف', lim > 0 ? s.allocated * 100 / lim : null));
+  box.appendChild(statCard('مصرف کل کاربران', fmtBytes(s.used)));
+  box.appendChild(statCard('انقضای حساب نمایندگی', me.expiryTime ? fmtDate(me.expiryTime) : 'نامحدود'));
+}
+
+function filtered(){
+  var q = $('q').value.trim().toLowerCase(), st = $('statusFilter').value;
+  return users.filter(function(u){
+    return (!st || u.status === st) && (!q || u.username.toLowerCase().indexOf(q) >= 0 || (u.comment || '').toLowerCase().indexOf(q) >= 0);
+  });
+}
+function renderRows(){
+  var tb = $('rows'); tb.textContent = '';
+  var list = filtered();
+  $('empty').classList.toggle('hidden', list.length > 0);
+  list.forEach(function(u){
+    var pct = u.total > 0 ? Math.min(100, u.used * 100 / u.total) : 0;
+    var chk = h('input', {type:'checkbox', onchange:function(e){ if (e.target.checked) selected[u.username] = true; else delete selected[u.username]; updateBulk(); }});
+    chk.checked = !!selected[u.username];
+    var usage = h('div', null,
+      h('div', {text: fmtBytes(u.used) + ' / ' + (u.total > 0 ? fmtBytes(u.total) : 'نامحدود')}),
+      h('div', {class:'bar' + (pct >= 100 ? ' over' : '')}, h('i', {style:'width:' + (u.total > 0 ? pct : 0) + '%'})));
+    var acts = h('td', {class:'act'},
+      h('button',{class:'btn sm',text:'ویرایش',onclick:function(){ openForm(u); }}),
+      h('button',{class:'btn sm',text:'لینک‌ها',onclick:function(){ openLinks(u); }}),
+      h('button',{class:'btn sm',text:'ریست حجم',onclick:function(){ confirmDo('حجم مصرفی «' + u.username + '» صفر شود؟', function(){ return act('/users/' + encodeURIComponent(u.username) + '/reset', {}, 'حجم ریست شد'); }); }}),
+      h('button',{class:'btn sm',text:u.enable ? 'غیرفعال' : 'فعال',onclick:function(){ act('/users/' + encodeURIComponent(u.username) + '/update', {enable:!u.enable}, u.enable ? 'غیرفعال شد' : 'فعال شد'); }}),
+      h('button',{class:'btn sm bad',text:'حذف',onclick:function(){ confirmDo('کاربر «' + u.username + '» برای همیشه حذف شود؟', function(){ return act('/users/' + encodeURIComponent(u.username) + '/delete', {}, 'کاربر حذف شد'); }); }}));
+    var nameCell = h('td', null, h('b',{text:u.username}));
+    if (u.comment) nameCell.appendChild(h('div',{class:'note',text:u.comment}));
+    tb.appendChild(h('tr', null,
+      h('td', null, chk), nameCell,
+      h('td', null, h('span',{class:'badge ' + u.status,text:STATUS[u.status] || u.status})),
+      h('td', null, usage), h('td',{text:fmtExpiry(u.expiryTime)}), h('td',{text:fmtLast(u.lastOnline)}), acts));
+  });
+  updateBulk();
+}
+function updateBulk(){
+  var n = Object.keys(selected).length;
+  var b = $('bulkDel'); b.classList.toggle('hidden', n === 0); b.textContent = 'حذف انتخاب‌شده‌ها (' + n + ')';
+}
+function act(path, body, okMsg){
+  return guard(api('POST', path, body)).then(function(r){ toast(okMsg); return load().then(function(){ return r; }); });
+}
+
+function closeModal(){ $('modalRoot').textContent = ''; }
+function modal(title, content){
+  var box = h('div',{class:'box'}, h('h2',{text:title}), content);
+  var m = h('div',{class:'modal',onclick:function(e){ if (e.target === m) closeModal(); }}, box);
+  $('modalRoot').textContent = ''; $('modalRoot').appendChild(m);
+  return box;
+}
+function confirmDo(msg, fn){
+  var body = h('div', null, h('p',{text:msg}),
+    h('div',{class:'actions'},
+      h('button',{class:'btn bad',text:'بله، انجام شود',onclick:function(){ closeModal(); fn(); }}),
+      h('button',{class:'btn',text:'انصراف',onclick:closeModal})));
+  modal('تأیید', body);
+}
+
+function field(label, input){ return h('label',{class:'f'}, h('span',{text:label}), input); }
+
+function openForm(u){
+  var edit = !!u;
+  var iUser = h('input',{type:'text',autocapitalize:'none',placeholder:'مثلا ali_01'});
+  var iGb = h('input',{type:'number',min:'0',step:'any',value:'0'});
+  var iMode = h('select',{class:'i'},
+    h('option',{value:'none',text:'نامحدود'}),
+    h('option',{value:'days',text:'از همین الان (تعداد روز)'}),
+    h('option',{value:'onhold',text:'شروع پس از اولین اتصال (تعداد روز)'}),
+    h('option',{value:'date',text:'تاریخ مشخص'}));
+  var iDays = h('input',{type:'number',min:'1',value:'30'});
+  var iDate = h('input',{type:'date'});
+  var iIp = h('input',{type:'number',min:'0',value:'0'});
+  var iNote = h('input',{type:'text',maxlength:'200'});
+  var dayField = field('تعداد روز', iDays), dateField = field('تاریخ انقضا', iDate);
+  function syncMode(){
+    dayField.classList.toggle('hidden', iMode.value !== 'days' && iMode.value !== 'onhold');
+    dateField.classList.toggle('hidden', iMode.value !== 'date');
+  }
+  iMode.addEventListener('change', syncMode);
+  var inbBox = h('div');
+  var inbChecks = [];
+  if (!edit && me.inbounds.length > 1){
+    inbBox.appendChild(h('div',{class:'note',text:'اینباندها (اگر انتخاب نکنید همهٔ اینباندهای مجاز اعمال می‌شود):'}));
+    me.inbounds.forEach(function(ib){
+      var c = h('input',{type:'checkbox'}); c.value = ib.id; inbChecks.push(c);
+      inbBox.appendChild(h('label',{class:'chk'}, c, ib.remark + ' (' + ib.protocol + ':' + ib.port + ')'));
+    });
+  }
+  if (edit){
+    iGb.value = u.total > 0 ? String(+(u.total / GB).toFixed(3)) : '0';
+    iIp.value = String(u.limitIp || 0);
+    iNote.value = u.comment || '';
+    if (u.expiryTime > 0){ iMode.value = 'date'; iDate.value = new Date(u.expiryTime).toISOString().slice(0,10); }
+    else if (u.expiryTime < 0){ iMode.value = 'onhold'; iDays.value = String(Math.round(-u.expiryTime / 86400000)); }
+  }
+  syncMode();
+  var hint = me.trafficLimit > 0 ? h('div',{class:'note',text:'سقف حجم شما تعریف شده؛ حجم نامحدود (۰) مجاز نیست.'}) : null;
+  var save = h('button',{class:'btn pri',text: edit ? 'ذخیره' : 'ساخت کاربر'});
+  save.addEventListener('click', function(){
+    var body = {};
+    var gb = parseFloat(iGb.value || '0');
+    body.totalGB = isNaN(gb) ? 0 : gb;
+    body.expiryMode = iMode.value;
+    body.expiryDays = parseInt(iDays.value || '0', 10);
+    if (iMode.value === 'date'){
+      if (!iDate.value){ toast('تاریخ را انتخاب کنید', true); return; }
+      body.expiryDate = new Date(iDate.value + 'T23:59:59').getTime();
+    }
+    body.limitIp = parseInt(iIp.value || '0', 10) || 0;
+    body.comment = iNote.value;
+    var path = '/users';
+    if (edit){ path = '/users/' + encodeURIComponent(u.username) + '/update'; }
+    else {
+      body.username = iUser.value.trim();
+      var ids = inbChecks.filter(function(c){ return c.checked; }).map(function(c){ return parseInt(c.value, 10); });
+      if (ids.length) body.inboundIds = ids;
+    }
+    save.disabled = true;
+    guard(api('POST', path, body)).then(function(r){
+      closeModal(); toast(edit ? 'ذخیره شد' : 'کاربر ساخته شد');
+      return load().then(function(){ if (!edit && r) openLinks({username: r.username}); });
+    }).catch(function(){ save.disabled = false; });
+  });
+  var body = h('div', null);
+  if (!edit) body.appendChild(field('نام کاربری', iUser));
+  body.appendChild(h('div',{class:'row2'}, field('حجم (گیگابایت، ۰ = نامحدود)', iGb), field('محدودیت تعداد IP (۰ = بدون)', iIp)));
+  if (hint) body.appendChild(hint);
+  body.appendChild(field('زمان', iMode)); body.appendChild(dayField); body.appendChild(dateField);
+  body.appendChild(field('یادداشت', iNote));
+  body.appendChild(inbBox);
+  body.appendChild(h('div',{class:'actions'}, save, h('button',{class:'btn',text:'انصراف',onclick:closeModal})));
+  modal(edit ? 'ویرایش «' + u.username + '»' : 'کاربر جدید', body);
+}
+
+function copyBtn(text){
+  return h('button',{class:'btn sm',text:'کپی',onclick:function(){
+    if (navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(function(){ toast('کپی شد'); }); return; }
+    var ta = h('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('کپی شد'); } catch(e){ toast('کپی نشد', true); }
+    document.body.removeChild(ta);
+  }});
+}
+function openLinks(u){
+  var body = h('div', null, h('div',{class:'note',text:'در حال دریافت...'}));
+  modal('لینک‌های «' + u.username + '»', body);
+  guard(api('GET','/users/' + encodeURIComponent(u.username) + '/links')).then(function(r){
+    body.textContent = '';
+    if (r.subUrl){
+      body.appendChild(h('b',{text:'لینک اشتراک (Subscription)'}));
+      body.appendChild(h('div',{class:'linkrow'}, h('div',{class:'mono',text:r.subUrl}), copyBtn(r.subUrl)));
+    } else {
+      body.appendChild(h('div',{class:'note',text:'سرویس Subscription در پنل فعال نیست؛ از کانفیگ‌های زیر استفاده کنید.'}));
+    }
+    var links = r.links || [];
+    if (links.length){
+      body.appendChild(h('b',{text:'کانفیگ‌ها (' + links.length + ')'}));
+      links.forEach(function(l){ body.appendChild(h('div',{class:'linkrow'}, h('div',{class:'mono',text:l}), copyBtn(l))); });
+    }
+    body.appendChild(h('div',{class:'actions'},
+      h('button',{class:'btn bad',text:'ساخت لینک اشتراک جدید',onclick:function(){
+        confirmDo('لینک اشتراک قبلی از کار می‌افتد. ادامه می‌دهید؟', function(){ act('/users/' + encodeURIComponent(u.username) + '/revoke', {}, 'لینک جدید ساخته شد'); });
+      }}),
+      h('button',{class:'btn',text:'بستن',onclick:closeModal})));
+  }).catch(function(){ closeModal(); });
+}
+
+$('lBtn').addEventListener('click', doLogin);
+$('lPass').addEventListener('keydown', function(e){ if (e.key === 'Enter') doLogin(); });
+function doLogin(){
+  var b = $('lBtn'); b.disabled = true;
+  fetch(API + '/login', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+    body: JSON.stringify({username: $('lUser').value, password: $('lPass').value})})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      b.disabled = false;
+      if (!j.success){ toast(j.msg || 'ورود ناموفق', true); return; }
+      $('lPass').value = ''; me = null; load();
+    }).catch(function(){ b.disabled = false; toast('خطا در ارتباط با سرور', true); });
+}
+$('logoutBtn').addEventListener('click', function(){ api('POST','/logout',{}).then(function(){ me = null; showLogin(); }, function(){ showLogin(); }); });
+$('refreshBtn').addEventListener('click', function(){ load().then(function(){ toast('بروزرسانی شد'); }); });
+$('newBtn').addEventListener('click', function(){ openForm(null); });
+$('q').addEventListener('input', renderRows);
+$('statusFilter').addEventListener('change', renderRows);
+$('selAll').addEventListener('change', function(e){
+  selected = {};
+  if (e.target.checked) filtered().forEach(function(u){ selected[u.username] = true; });
+  renderRows();
+});
+$('bulkDel').addEventListener('click', function(){
+  var names = Object.keys(selected);
+  confirmDo(names.length + ' کاربر برای همیشه حذف شوند؟', function(){
+    var chain = Promise.resolve(), failed = 0;
+    names.forEach(function(n){
+      chain = chain.then(function(){ return api('POST','/users/' + encodeURIComponent(n) + '/delete',{}).catch(function(){ failed++; }); });
+    });
+    chain.then(function(){ toast(failed ? failed + ' مورد حذف نشد' : 'حذف شد', !!failed); return load(); });
+  });
+});
+
+load();
+})();
+</script>
+</body>
+</html>

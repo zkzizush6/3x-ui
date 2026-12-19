@@ -26,6 +26,7 @@ import {
   SafetyOutlined,
   SearchOutlined,
   SettingOutlined,
+  ShopOutlined,
   SunOutlined,
   TelegramFilled,
   WechatOutlined,
@@ -48,6 +49,7 @@ const SHORTCUT_MODIFIER = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '�
 const DOCS_URL = 'https://docs.sanaei.dev/';
 const REPO_URL = 'https://github.com/MHSanaei/3x-ui';
 const LOGOUT_KEY = '__logout__';
+const RESELLERS_KEY = '__resellers__';
 const RAIL_WIDTH = 72;
 const SIDER_WIDTH = 220;
 const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
@@ -208,6 +210,7 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
         icon: route.icon,
         title: t(route.titleKey),
       })),
+      { key: RESELLERS_KEY, icon: ShopOutlined, title: 'پنل نمایندگی' },
       { key: LOGOUT_KEY, icon: LogoutOutlined, title: t('logout') },
     ],
     [t],
@@ -340,6 +343,10 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
 
   const openLink = useCallback(
     (key: string) => {
+      if (key === RESELLERS_KEY) {
+        window.location.href = (window.X_UI_BASE_PATH || '/') + 'panel/resellers';
+        return;
+      }
       if (key === LOGOUT_KEY) {
         const logout = async () => {
           endPanelSession();

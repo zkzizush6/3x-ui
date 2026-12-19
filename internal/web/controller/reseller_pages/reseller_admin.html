@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدیریت نمایندگان</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--text:#1c2433;--muted:#6b7588;--line:#e3e8f0;--pri:#1668dc;--pri-d:#0f4fb0;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--chip:#eef2f8}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1420;--card:#171f2f;--text:#e7ecf5;--muted:#93a0b8;--line:#263147;--pri:#4c8dff;--pri-d:#6aa0ff;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--chip:#212c42}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,"Vazirmatn","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+header.top h1{font-size:18px;margin:0}
+.btn{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.bad{color:var(--bad)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn:disabled{opacity:.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.act{display:flex;gap:4px;flex-wrap:wrap}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:var(--chip)}
+.badge.on{color:var(--ok)}.badge.off{color:var(--bad)}
+.bar{height:6px;border-radius:4px;background:var(--chip);overflow:hidden;margin-top:4px;min-width:110px}
+.bar>i{display:block;height:100%;background:var(--pri)}
+.empty{text-align:center;color:var(--muted);padding:30px}
+.note{color:var(--muted);font-size:12px}
+label.f{display:block;margin-bottom:12px}
+label.f span{display:block;margin-bottom:4px;color:var(--muted);font-size:12px}
+input[type=text],input[type=password],input[type=number],input[type=date],textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:14px;z-index:20}
+.modal .box{background:var(--card);border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:18px;border:1px solid var(--line)}
+.modal .box.wide{max-width:900px}
+.modal h2{margin:0 0 14px;font-size:16px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;margin-top:14px}
+.chk{display:flex;align-items:center;gap:6px;margin:4px 0}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;z-index:50;max-width:90vw}
+#toast.bad{background:#b91c1c}
+</style>
+</head>
+<body data-base="__BASE__" data-csrf="__CSRF_TOKEN__" data-csrf-header="__CSRF_HEADER__">
+<div class="wrap">
+  <header class="top">
+    <h1>مدیریت نمایندگان (پنل نمایندگی)</h1>
+    <div>
+      <a class="btn" id="resLink" target="_blank" rel="noopener">صفحهٔ ورود نمایندگان ↗</a>
+      <a class="btn" id="backLink">بازگشت به پنل</a>
+      <button id="newBtn" class="btn pri">+ نماینده جدید</button>
+    </div>
+  </header>
+  <div class="card">
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>نام کاربری</th><th>وضعیت</th><th>کاربران</th><th style="min-width:180px">حجم اختصاصی</th><th>مصرف کل</th><th>انقضا</th><th>اینباندها</th><th>عملیات</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div id="empty" class="empty hidden">هنوز نماینده‌ای ساخته نشده است.</div>
+  </div>
+</div>
+<div id="modalRoot"></div>
+<div id="toast" class="hidden"></div>
+
+<script nonce="__NONCE__">
+(function(){
+'use strict';
+var B = document.body;
+var BASE = B.getAttribute('data-base') || '/';
+var CSRF = B.getAttribute('data-csrf') || '';
+var CSRF_H = B.getAttribute('data-csrf-header') || 'X-CSRF-Token';
+var API = BASE + 'panel/resellers/api';
+var GB = 1073741824;
+var list = [], inbounds = [];
+function $(id){return document.getElementById(id);}
+$('resLink').href = BASE + 'reseller/';
+$('backLink').href = BASE + 'panel/';
+function h(tag, attrs){
+  var el = document.createElement(tag);
+  if (attrs) for (var k in attrs){
+    if (k === 'class') el.className = attrs[k];
+    else if (k === 'text') el.textContent = attrs[k];
+    else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), attrs[k]);
+    else el.setAttribute(k, attrs[k]);
+  }
+  for (var i = 2; i < arguments.length; i++){
+    var c = arguments[i]; if (c == null) continue;
+    el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return el;
+}
+function toast(msg, bad){
+  var t = $('toast'); t.textContent = msg; t.className = bad ? 'bad' : '';
+  clearTimeout(toast._t); toast._t = setTimeout(function(){ t.className = 'hidden'; }, 3500);
+}
+function fmtBytes(b){
+  if (!b) return '0';
+  var u = ['B','KB','MB','GB','TB'], i = 0, n = b;
+  while (n >= 1024 && i < u.length - 1){ n /= 1024; i++; }
+  return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(2)) + ' ' + u[i];
+}
+function fmtDate(ms){ return new Date(ms).toLocaleDateString('fa-IR'); }
+function api(method, path, body){
+  var headers = {'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'};
+  headers[CSRF_H] = CSRF;
+  return fetch(API + path, {method: method, credentials:'same-origin', headers: headers, body: body ? JSON.stringify(body) : undefined})
+    .then(function(res){
+      if (res.status === 401){ window.location.href = BASE; throw new Error('ورود لازم است'); }
+      if (!res.ok) throw new Error('خطای سرور (' + res.status + ')');
+      return res.json();
+    }).then(function(j){ if (!j.success) throw new Error(j.msg || 'خطا'); return j.obj; });
+}
+function guard(p){ return p.catch(function(e){ toast(e.message, true); throw e; }); }
+function closeModal(){ $('modalRoot').textContent = ''; }
+function modal(title, content, wide){
+  var box = h('div',{class:'box' + (wide ? ' wide' : '')}, h('h2',{text:title}), content);
+  var m = h('div',{class:'modal',onclick:function(e){ if (e.target === m) closeModal(); }}, box);
+  $('modalRoot').textContent = ''; $('modalRoot').appendChild(m);
+}
+function field(label, input){ return h('label',{class:'f'}, h('span',{text:label}), input); }
+
+function load(){
+  return Promise.all([api('GET','/list'), api('GET','/inbounds')]).then(function(r){
+    list = r[0] || []; inbounds = r[1] || []; render();
+  }).catch(function(e){ toast(e.message, true); });
+}
+function inboundNames(ids){
+  if (!ids.length) return '—';
+  return ids.map(function(id){
+    for (var i = 0; i < inbounds.length; i++) if (inbounds[i].id === id) return inbounds[i].remark || ('#' + id);
+    return '#' + id;
+  }).join('، ');
+}
+function render(){
+  var tb = $('rows'); tb.textContent = '';
+  $('empty').classList.toggle('hidden', list.length > 0);
+  list.forEach(function(r){
+    var s = r.stats, lim = r.trafficLimit;
+    var pct = lim > 0 ? Math.min(100, s.allocated * 100 / lim) : 0;
+    var expired = r.expiryTime > 0 && r.expiryTime <= Date.now();
+    var state = !r.enable ? ['غیرفعال','off'] : (expired ? ['منقضی','off'] : ['فعال','on']);
+    var quota = h('div', null,
+      h('div',{text: fmtBytes(s.allocated) + ' / ' + (lim > 0 ? fmtBytes(lim) : 'نامحدود')}),
+      h('div',{class:'bar'}, h('i',{style:'width:' + pct + '%'})));
+    tb.appendChild(h('tr', null,
+      h('td', null, h('b',{text:r.username}), r.note ? h('div',{class:'note',text:r.note}) : null),
+      h('td', null, h('span',{class:'badge ' + state[1],text:state[0]})),
+      h('td',{text: s.users + (r.maxUsers > 0 ? ' / ' + r.maxUsers : '') + ' (فعال: ' + s.active + ')'}),
+      h('td', null, quota),
+      h('td',{text: fmtBytes(s.used)}),
+      h('td',{text: r.expiryTime ? fmtDate(r.expiryTime) : 'نامحدود'}),
+      h('td',{text: inboundNames(r.inboundIds), style:'white-space:normal;max-width:220px'}),
+      h('td',{class:'act'},
+        h('button',{class:'btn sm',text:'کاربران',onclick:function(){ openUsers(r); }}),
+        h('button',{class:'btn sm',text:'ویرایش',onclick:function(){ openForm(r); }}),
+        h('button',{class:'btn sm bad',text:'حذف',onclick:function(){ openDelete(r); }}))));
+  });
+}
+
+function openForm(r){
+  var edit = !!r;
+  var iUser = h('input',{type:'text',autocapitalize:'none',placeholder:'username'});
+  var iPass = h('input',{type:'password',autocomplete:'new-password',placeholder: edit ? 'خالی = بدون تغییر' : 'حداقل ۶ کاراکتر'});
+  var iGb = h('input',{type:'number',min:'0',step:'any',value:'0'});
+  var iMax = h('input',{type:'number',min:'0',value:'0'});
+  var iDate = h('input',{type:'date'});
+  var iNote = h('input',{type:'text',maxlength:'200'});
+  var iEnable = h('input',{type:'checkbox'}); iEnable.checked = true;
+  var checks = [];
+  var inbBox = h('div');
+  inbounds.forEach(function(ib){
+    var c = h('input',{type:'checkbox'}); c.value = ib.id; checks.push(c);
+    if (edit && r.inboundIds.indexOf(ib.id) >= 0) c.checked = true;
+    inbBox.appendChild(h('label',{class:'chk'}, c, (ib.remark || ('#' + ib.id)) + ' — ' + ib.protocol + ':' + ib.port));
+  });
+  if (!inbounds.length) inbBox.appendChild(h('div',{class:'note',text:'هنوز اینباندی ساخته نشده است.'}));
+  var disableUsers = h('input',{type:'checkbox'});
+  if (edit){
+    iGb.value = r.trafficLimit > 0 ? String(+(r.trafficLimit / GB).toFixed(3)) : '0';
+    iMax.value = String(r.maxUsers || 0);
+    iNote.value = r.note || '';
+    iEnable.checked = r.enable;
+    if (r.expiryTime > 0) iDate.value = new Date(r.expiryTime).toISOString().slice(0,10);
+  }
+  var save = h('button',{class:'btn pri',text: edit ? 'ذخیره' : 'ساخت نماینده'});
+  save.addEventListener('click', function(){
+    var gb = parseFloat(iGb.value || '0');
+    var body = {
+      trafficLimitGB: isNaN(gb) ? 0 : gb,
+      maxUsers: parseInt(iMax.value || '0', 10) || 0,
+      expiryTime: iDate.value ? new Date(iDate.value + 'T23:59:59').getTime() : 0,
+      note: iNote.value, enable: iEnable.checked,
+      inboundIds: checks.filter(function(c){ return c.checked; }).map(function(c){ return parseInt(c.value, 10); })
+    };
+    if (iPass.value) body.password = iPass.value;
+    if (edit && !iEnable.checked && disableUsers.checked) body.disableUsers = true;
+    if (!edit){
+      body.username = iUser.value.trim();
+      if (!iPass.value){ toast('رمز عبور را وارد کنید', true); return; }
+    }
+    save.disabled = true;
+    guard(api('POST', edit ? '/update/' + r.id : '/add', body)).then(function(){
+      closeModal(); toast('ذخیره شد'); load();
+    }).catch(function(){ save.disabled = false; });
+  });
+  var body = h('div', null);
+  if (!edit) body.appendChild(field('نام کاربری نماینده', iUser));
+  else body.appendChild(h('div',{class:'note',text:'نام کاربری: ' + r.username}));
+  body.appendChild(field('رمز عبور', iPass));
+  body.appendChild(h('div',{class:'row2'}, field('سقف حجم قابل فروش (گیگابایت، ۰ = نامحدود)', iGb), field('حداکثر تعداد کاربر (۰ = نامحدود)', iMax)));
+  body.appendChild(field('تاریخ انقضای حساب نماینده (خالی = نامحدود)', iDate));
+  body.appendChild(field('یادداشت', iNote));
+  body.appendChild(h('b',{text:'اینباندهای مجاز برای نماینده'})); body.appendChild(inbBox);
+  body.appendChild(h('label',{class:'chk'}, iEnable, 'حساب فعال باشد'));
+  if (edit) body.appendChild(h('label',{class:'chk'}, disableUsers, 'در صورت غیرفعال‌کردن، کاربران این نماینده هم غیرفعال شوند'));
+  body.appendChild(h('div',{class:'actions'}, save, h('button',{class:'btn',text:'انصراف',onclick:closeModal})));
+  modal(edit ? 'ویرایش نماینده «' + r.username + '»' : 'نماینده جدید', body);
+}
+
+function openDelete(r){
+  var delUsers = h('input',{type:'checkbox'});
+  var go = h('button',{class:'btn bad',text:'حذف نماینده'});
+  go.addEventListener('click', function(){
+    go.disabled = true;
+    guard(api('POST','/del/' + r.id,{deleteUsers: delUsers.checked})).then(function(){
+      closeModal(); toast('حذف شد'); load();
+    }).catch(function(){ go.disabled = false; });
+  });
+  modal('حذف «' + r.username + '»', h('div', null,
+    h('p',{text:'نماینده حذف می‌شود. کاربران او در صورت انتخاب نکردن گزینهٔ زیر در پنل اصلی باقی می‌مانند.'}),
+    h('label',{class:'chk'}, delUsers, 'کاربران این نماینده (' + r.stats.users + ' کاربر) هم حذف شوند'),
+    h('div',{class:'actions'}, go, h('button',{class:'btn',text:'انصراف',onclick:closeModal}))));
+}
+
+var STATUS = {active:'فعال', disabled:'غیرفعال', expired:'منقضی', limited:'اتمام حجم', on_hold:'در انتظار اتصال'};
+function openUsers(r){
+  var body = h('div', null, h('div',{class:'note',text:'در حال دریافت...'}));
+  modal('کاربران «' + r.username + '»', body, true);
+  guard(api('GET','/users/' + r.id)).then(function(users){
+    body.textContent = '';
+    if (!users.length){ body.appendChild(h('div',{class:'empty',text:'این نماینده هنوز کاربری نساخته است.'})); }
+    else {
+      var tb = h('tbody');
+      users.forEach(function(u){
+        tb.appendChild(h('tr', null, h('td',{text:u.username}), h('td',{text:STATUS[u.status] || u.status}),
+          h('td',{text: fmtBytes(u.used) + ' / ' + (u.total > 0 ? fmtBytes(u.total) : 'نامحدود')}),
+          h('td',{text: u.expiryTime > 0 ? fmtDate(u.expiryTime) : (u.expiryTime < 0 ? 'پس از اتصال' : 'نامحدود')})));
+      });
+      body.appendChild(h('div',{class:'tablewrap'}, h('table', null,
+        h('thead', null, h('tr', null, h('th',{text:'کاربر'}), h('th',{text:'وضعیت'}), h('th',{text:'مصرف'}), h('th',{text:'انقضا'}))), tb)));
+    }
+    body.appendChild(h('div',{class:'actions'}, h('button',{class:'btn',text:'بستن',onclick:closeModal})));
+  }).catch(function(){ closeModal(); });
+}
+
+$('newBtn').addEventListener('click', function(){ openForm(null); });
+load();
+})();
+</script>
+</body>
+</html>
